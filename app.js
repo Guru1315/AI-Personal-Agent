@@ -518,6 +518,7 @@ function renderCalendar(plan) {
     const endDate = plan.endDate;
     let cur = plan.startDate;
     while (cur <= endDate) {
+        const date = cur; // cur moves on, so each cell keeps its own date for the click
         const dayData = dayMap[cur];
         const cell = document.createElement('div');
         cell.className = 'cal-day';
@@ -553,8 +554,8 @@ function renderCalendar(plan) {
             cell.addEventListener('click', () => {
                 document.querySelectorAll('.cal-day.selected').forEach(el => el.classList.remove('selected'));
                 cell.classList.add('selected');
-                state.selectedCalDay = cur;
-                renderDayTasks(state.plans.find(p => p.id === state.currentPlanId), cur);
+                state.selectedCalDay = date;
+                renderDayTasks(state.plans.find(p => p.id === state.currentPlanId), date);
             });
         }
 
