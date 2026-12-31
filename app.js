@@ -41,7 +41,6 @@ let state = {
     currentPlanId: null,
     selectedCalDay: null,
     pendingPlanData: null,
-    pendingReschedule: null,
     reschedulePlanId: null,
 };
 
@@ -614,7 +613,6 @@ function showRescheduleModal(planId) {
     // Preview where they'll go
     const rescheduled = computeReschedule(plan, missed);
 
-    state.pendingReschedule = rescheduled;
     state.reschedulePlanId = planId;
 
     const body = document.getElementById('reschedule-modal-body');
@@ -645,15 +643,20 @@ function showRescheduleModal(planId) {
 
 function computeReschedule(plan, missed) {
     const t = today();
+    const freeHours = date => state.weekHours[DAYS[new Date(date + 'T12:00:00').getDay()]] || 0;
     // Find upcoming days with capacity
-    const upcomingDays = plan.schedule.filter(d => d.date >= t);
+    let upcomingDays = plan.schedule.filter(d => d.date >= t);
+    // Plan already over: use new days from today on (one week per session is always enough)
+    const planEnded = upcomingDays.length === 0;
+    if (planEnded) {
+        upcomingDays = Array.from({ length: missed.length * 7 }, (_, i) => ({ date: addDays(t, i), sessions: [] }));
+    }
     const result = [];
     let missedQueue = [...missed];
 
     for (const day of upcomingDays) {
         if (missedQueue.length === 0) break;
-        const dayOfWeek = DAYS[new Date(day.date + 'T12:00:00').getDay()];
-        const available = (state.weekHours[dayOfWeek] || 0) * 60;
+        const available = freeHours(day.date) * 60;
         const used = day.sessions.reduce((a, s) => a + s.duration, 0);
         let remaining = available - used;
         const added = [];
@@ -667,8 +670,15 @@ function computeReschedule(plan, missed) {
         if (added.length) result.push({ date: day.date, added });
     }
 
+    // No day had room: use the plan's last day with free hours (or the first new day if the plan is over)
+    if (missedQueue.length && !result.length) {
+        const openDays = upcomingDays.filter(d => freeHours(d.date) > 0);
+        const days = openDays.length ? openDays : upcomingDays;
+        result.push({ date: days[planEnded ? 0 : days.length - 1].date, added: [] });
+    }
+
     // If still tasks remain, append to last day
-    if (missedQueue.length && result.length) {
+    if (missedQueue.length) {
         result[result.length - 1].added.push(...missedQueue.map(s => ({ ...s, id: uid() })));
     }
 
@@ -695,7 +705,12 @@ function performReschedule(planId) {
     const rescheduled = computeReschedule(plan, missed);
     rescheduled.forEach(({ date, added }) => {
         const day = plan.schedule.find(d => d.date === date);
-        if (day) day.sessions.push(...added);
+        if (day) {
+            day.sessions.push(...added);
+        } else {
+            plan.schedule.push({ date, focus: 'Catch-up', sessions: added });
+            if (date > plan.endDate) plan.endDate = date;
+        }
     });
 
     saveState();
@@ -1116,8 +1131,8 @@ function initModals() {
         document.getElementById('reschedule-modal').classList.add('hidden');
     });
     document.getElementById('reschedule-confirm').addEventListener('click', () => {
-        if (state.pendingReschedule && state.reschedulePlanId) {
-            applyReschedule(state.reschedulePlanId, state.pendingReschedule);
+        if (state.reschedulePlanId) {
+            performReschedule(state.reschedulePlanId);
             document.getElementById('reschedule-modal').classList.add('hidden');
             toast('Plan rescheduled successfully! 🔄', 'success');
             renderDashboard();
@@ -1134,25 +1149,6 @@ function initModals() {
             }
         });
     });
-}
-
-function applyReschedule(planId, rescheduled) {
-    const plan = state.plans.find(p => p.id === planId);
-    if (!plan) return;
-    const t = today();
-
-    // Remove undone past sessions
-    plan.schedule.forEach(d => {
-        if (d.date < t) d.sessions = d.sessions.filter(s => s.done);
-    });
-
-    // Add rescheduled sessions
-    rescheduled.forEach(({ date, added }) => {
-        const day = plan.schedule.find(d => d.date === date);
-        if (day) day.sessions.push(...added);
-    });
-
-    saveState();
 }
 
 // ── Save plan ──────────────────────────────────────────────────

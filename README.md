@@ -30,9 +30,11 @@ The local generator reads the number of days, weeks or months from your message 
 
 ### Rescheduling missed sessions
 
-Sessions from past days that were not marked done are treated as missed. They are removed from those days and placed on upcoming days, in order, wherever that weekday still has free time left. Anything that still does not fit is added to the last day that received sessions.
+Sessions from past days that were not marked done are treated as missed. They are removed from those days and placed on upcoming days, in order, wherever that weekday still has free time left. Every missed session gets a new day:
 
-**Known issue:** if none of the upcoming days has room, or the plan's last day has already passed, there is nowhere to put the missed sessions and they are removed from the plan. Raise your free hours in **Settings** before you reschedule a full plan.
+* **Some days have room:** anything that still does not fit is added to the last day that received sessions.
+* **No upcoming day has room:** all of them go on the plan's last day that has free hours, even though that day is then over your limit.
+* **The plan has already ended:** the plan gets new days, starting today, filled according to your free hours, and its end date moves to match.
 
 ### Streak
 
