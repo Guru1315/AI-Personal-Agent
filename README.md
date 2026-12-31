@@ -2,7 +2,7 @@
 
 Live Demo : https://guru-personal-planner.netlify.app/
 
-**PlanAI** is a web-based AI personal planner. You describe a goal in plain English, for example *"I have an exam in 18 days and haven't started"*, and it builds a day-by-day plan around the hours you are free. When you miss sessions, it moves them to upcoming days that still have room.
+**PlanAI** is a web-based AI personal planner. You describe a goal in plain English, for example *"I have an exam in 18 days and haven't started"*, and it builds a day-by-day plan around the hours you are free. When you miss sessions, it can move them to upcoming days that still have room.
 
 It is a static front-end app (HTML, CSS and JavaScript) with no backend. Everything you enter is kept in your own browser.
 
@@ -23,14 +23,16 @@ It is a static front-end app (HTML, CSS and JavaScript) with no backend. Everyth
 
 | Mode | When | What happens |
 |---|---|---|
-| **Gemini** | You entered a Gemini API key | The app sends your goal, your free hours, session length and commitments to the Gemini API and asks for a JSON plan. If a day's sessions add up to more than your free time, they are scaled down to fit |
+| **Gemini** | You entered a Gemini API key | The app sends your goal, your free hours, session length and commitments to the Gemini API and asks for a JSON plan. If a day's sessions add up to more than your free time, they are shortened to fit (a day set to 0 free hours is not adjusted) |
 | **Local** | No key, or the Gemini call fails | A built-in generator makes the plan with no network call |
 
-The local generator reads the number of days, weeks or months from your message (default 18 days, limited to 3 to 90) and picks a template from keywords in it: exam prep, music practice, fitness training, writing, learning to code, or a generic goal plan. Each template moves through five phases, for example Foundation, Core concepts, Practice problems, Review & mock tests and Final revision. Days with no free hours become rest days, and each day gets 1 to 3 sessions.
+The local generator reads the number of days, weeks or months from your message (default 18 days, limited to 3 to 90) and picks a template from keywords in it: exam prep, music practice, fitness training, writing, learning to code, or a generic goal plan. Each template moves through five phases, for example Foundation, Core concepts, Practice problems, Review & mock tests and Final revision. Days with no free hours become rest days, and every other day gets 1 to 3 sessions. It uses your free hours and session length, but not your commitments. Only the Gemini mode takes those into account.
 
 ### Rescheduling missed sessions
 
 Sessions from past days that were not marked done are treated as missed. They are removed from those days and placed on upcoming days, in order, wherever that weekday still has free time left. Anything that still does not fit is added to the last day that received sessions.
+
+**Known issue:** if none of the upcoming days has room, or the plan's last day has already passed, there is nowhere to put the missed sessions and they are removed from the plan. Raise your free hours in **Settings** before you reschedule a full plan.
 
 ### Streak
 
@@ -81,4 +83,6 @@ The app is deployed on Netlify as a static site, so it can be opened in a browse
 
 * `requirements.txt` lists `Netlify`, `google-genai`, `Java-Script`, `CSS` and `HTML`. These are not Python packages and nothing in this project uses `google-genai`: the app calls the Gemini REST API directly from the browser. The file can be ignored.
 * There are no automated tests yet.
+* The Gemini reply is limited to 2,048 output tokens, so a long plan can be cut off. When that happens the app falls back to the local generator.
+* Dates are worked out in UTC. In India, the app moves to the new day at 5:30 AM instead of midnight.
 * Plans are tied to one browser. Opening the site on another device or browser starts fresh.
